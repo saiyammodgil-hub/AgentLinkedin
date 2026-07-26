@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LinkedIn Post Agent</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0A0A0F; --surface: #13131A; --surface2: #1C1C27; --border: #2A2A3A;
+    --accent: #7B6EF6; --accent2: #4ECDC4; --text: #E8E8F0; --muted: #6B6B85;
+    --tag-ai: #7B6EF6; --tag-lead: #4ECDC4; --tag-consult: #F7B731; --tag-mba: #FC5C7D; --tag-finance: #43E97B;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Space Grotesk', sans-serif; min-height: 100vh; }
+  header { border-bottom: 1px solid var(--border); padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; background: var(--surface); flex-wrap: wrap; gap: 12px; }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-mark { width: 36px; height: 36px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; color: #fff; }
+  .logo-text { font-family: 'DM Serif Display', serif; font-size: 18px; }
+  .logo-sub { font-size: 11px; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; }
+  .week-badge { font-size: 12px; color: var(--muted); background: var(--surface2); border: 1px solid var(--border); padding: 6px 14px; border-radius: 20px; }
+
+  /* API Key Banner */
+  .api-banner { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .api-banner.hidden { display: none; }
+  .api-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .api-input { flex: 1; min-width: 200px; background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; color: var(--text); font-family: 'Space Grotesk', sans-serif; font-size: 13px; padding: 8px 12px; outline: none; }
+  .api-input:focus { border-color: var(--accent); }
+  .api-save { padding: 8px 18px; background: var(--accent); border: none; border-radius: 7px; color: #fff; font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .api-save:hover { opacity: 0.85; }
+  .api-status { font-size: 12px; padding: 6px 14px; border-radius: 20px; background: rgba(78,205,196,0.15); color: var(--accent2); cursor: pointer; border: 1px solid rgba(78,205,196,0.3); }
+
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 80px; }
+  .section-label { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .schedule-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; margin-bottom: 28px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .schedule-label { font-size: 12px; color: var(--muted); margin-right: 4px; }
+  .sched-chip { font-size: 11px; padding: 5px 12px; border-radius: 20px; border: 1px solid var(--border); color: var(--text); font-weight: 500; }
+  .controls { display: flex; gap: 12px; margin-bottom: 28px; flex-wrap: wrap; align-items: center; }
+  .topic-filter { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; }
+  .filter-btn { padding: 7px 14px; border-radius: 20px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+  .filter-btn:hover { border-color: var(--accent); color: var(--text); }
+  .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .gen-btn { padding: 10px 22px; background: linear-gradient(135deg, var(--accent), #9B8FF8); border: none; border-radius: 8px; color: #fff; font-family: 'Space Grotesk', sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+  .gen-btn:hover { opacity: 0.88; transform: translateY(-1px); }
+  .gen-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .posts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 640px) { .posts-grid { grid-template-columns: 1fr; } }
+  .post-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 14px; position: relative; overflow: hidden; transition: border-color 0.2s; }
+  .post-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+  .post-card[data-topic="AI & Technology"]::before { background: var(--tag-ai); }
+  .post-card[data-topic="Leadership & Management"]::before { background: var(--tag-lead); }
+  .post-card[data-topic="Consulting"]::before { background: var(--tag-consult); }
+  .post-card[data-topic="MBA"]::before { background: var(--tag-mba); }
+  .post-card[data-topic="Finance & Investment Banking"]::before { background: var(--tag-finance); }
+  .post-card:hover { border-color: #3A3A55; }
+  .card-header { display: flex; align-items: center; justify-content: space-between; }
+  .topic-tag { font-size: 10px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; padding: 4px 10px; border-radius: 4px; }
+  .tag-ai { background: rgba(123,110,246,0.15); color: var(--tag-ai); }
+  .tag-lead { background: rgba(78,205,196,0.15); color: var(--tag-lead); }
+  .tag-consult { background: rgba(247,183,49,0.15); color: var(--tag-consult); }
+  .tag-mba { background: rgba(252,92,125,0.15); color: var(--tag-mba); }
+  .tag-finance { background: rgba(67,233,123,0.15); color: var(--tag-finance); }
+  .post-day { font-size: 11px; color: var(--muted); }
+  .post-content { font-size: 14px; line-height: 1.75; color: var(--text); flex: 1; white-space: pre-wrap; }
+  .post-content.loading { color: var(--muted); font-style: italic; animation: pulse 1.5s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .card-footer { display: flex; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; align-items: center; }
+  .copy-btn { flex: 1; padding: 9px; background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; color: var(--text); font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+  .copy-btn:hover { background: var(--border); }
+  .copy-btn.copied { color: var(--accent2); border-color: var(--accent2); }
+  .regen-btn { padding: 9px 12px; background: transparent; border: 1px solid var(--border); border-radius: 7px; color: var(--muted); cursor: pointer; transition: all 0.2s; font-size: 14px; }
+  .regen-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .char-count { font-size: 11px; color: var(--muted); text-align: right; margin-top: -6px; }
+  .empty-state { grid-column: 1 / -1; text-align: center; padding: 60px 20px; color: var(--muted); }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-title { font-family: 'DM Serif Display', serif; font-size: 22px; color: var(--text); margin-bottom: 8px; }
+  .empty-sub { font-size: 14px; }
+  .error-msg { background: rgba(252,92,125,0.1); border: 1px solid rgba(252,92,125,0.3); border-radius: 8px; padding: 10px 14px; font-size: 13px; color: #FC5C7D; margin-bottom: 16px; display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">S</div>
+    <div>
+      <div class="logo-text">PostAgent</div>
+      <div class="logo-sub">LinkedIn · Saiyam Modgil</div>
+    </div>
+  </div>
+  <div class="week-badge" id="weekBadge">Week of —</div>
+</header>
+
+<!-- API Key Banner -->
+<div class="api-banner" id="apiBanner">
+  <span class="api-label">🔑 Anthropic API Key:</span>
+  <input class="api-input" type="password" id="apiKeyInput" placeholder="sk-ant-..." />
+  <button class="api-save" onclick="saveApiKey()">Save Key</button>
+</div>
+<div class="api-banner hidden" id="apiSavedBanner">
+  <span class="api-label">🔑 API Key:</span>
+  <span class="api-status" onclick="resetApiKey()">✓ Saved — click to change</span>
+</div>
+
+<main>
+  <div class="schedule-bar">
+    <span class="schedule-label">Schedule:</span>
+    <span class="sched-chip">🤖 AI & Tech — weekly</span>
+    <span class="sched-chip">🧠 Leadership — weekly</span>
+    <span class="sched-chip">💼 Consulting — weekly</span>
+    <span class="sched-chip">🎓 MBA — biweekly</span>
+    <span class="sched-chip">💰 Finance & IB — biweekly</span>
+  </div>
+
+  <div class="section-label">This Week's Posts</div>
+  <div class="error-msg" id="errorMsg"></div>
+
+  <div class="controls">
+    <div class="topic-filter">
+      <button class="filter-btn active" onclick="setFilter('all', this)">All</button>
+      <button class="filter-btn" onclick="setFilter('AI & Technology', this)">AI & Tech</button>
+      <button class="filter-btn" onclick="setFilter('Leadership & Management', this)">Leadership</button>
+      <button class="filter-btn" onclick="setFilter('Consulting', this)">Consulting</button>
+      <button class="filter-btn" onclick="setFilter('MBA', this)">MBA</button>
+      <button class="filter-btn" onclick="setFilter('Finance & Investment Banking', this)">Finance & IB</button>
+    </div>
+    <button class="gen-btn" id="genAllBtn" onclick="generateWeek()">⚡ Generate This Week</button>
+  </div>
+
+  <div class="posts-grid" id="postsGrid">
+    <div class="empty-state">
+      <div class="empty-icon">✦</div>
+      <div class="empty-title">Ready to generate</div>
+      <div class="empty-sub">Add your API key above, then click "Generate This Week"</div>
+    </div>
+  </div>
+</main>
+
+<script>
+const SYSTEM_PROMPT = `You are a LinkedIn ghostwriter for Saiyam Modgil — a sharp, credible professional with expertise in AI, Leadership, Consulting, MBA culture, and Finance/Investment Banking.
+
+Your job: Write ONE high-engagement LinkedIn post on the given topic.
+
+Style rules:
+- Bold, contrarian, thought-provoking — challenge conventional wisdom
+- Start with a HOOK: a provocative one-liner or uncomfortable truth (no "I" as first word)
+- Short punchy paragraphs (1-3 lines max)
+- Use line breaks generously for readability
+- End with a strong POV statement or a question that sparks debate
+- NO hashtags, NO emojis, NO corporate buzzwords like "synergy" or "leverage"
+- NO motivational fluff — be specific and intelligent
+- Length: 150-250 words
+- Write in first person, confident executive voice
+- Make it feel like a real human wrote it, not a content tool
+
+Return ONLY the post text. No title, no label, no preamble.`;
+
+let currentFilter = 'all';
+let weekPosts = [];
+let apiKey = '';
+
+// Load saved key from localStorage
+function loadApiKey() {
+  const saved = localStorage.getItem('sm_api_key');
+  if (saved) {
+    apiKey = saved;
+    document.getElementById('apiBanner').classList.add('hidden');
+    document.getElementById('apiSavedBanner').classList.remove('hidden');
+  }
+}
+
+function saveApiKey() {
+  const val = document.getElementById('apiKeyInput').value.trim();
+  if (!val.startsWith('sk-ant-')) {
+    showError('That doesn\'t look like a valid Anthropic API key. It should start with sk-ant-');
+    return;
+  }
+  apiKey = val;
+  localStorage.setItem('sm_api_key', val);
+  document.getElementById('apiBanner').classList.add('hidden');
+  document.getElementById('apiSavedBanner').classList.remove('hidden');
+  hideError();
+}
+
+function resetApiKey() {
+  apiKey = '';
+  localStorage.removeItem('sm_api_key');
+  document.getElementById('apiKeyInput').value = '';
+  document.getElementById('apiBanner').classList.remove('hidden');
+  document.getElementById('apiSavedBanner').classList.add('hidden');
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function hideError() {
+  document.getElementById('errorMsg').style.display = 'none';
+}
+
+function getWeekNumber() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), 0, 1);
+  return Math.ceil(((now - start) / 86400000 + start.getDay() + 1) / 7);
+}
+
+function formatWeekBadge() {
+  const now = new Date();
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - now.getDay() + 1);
+  const friday = new Date(monday);
+  friday.setDate(monday.getDate() + 4);
+  const fmt = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return `Week of ${fmt(monday)} – ${fmt(friday)}`;
+}
+
+function getTopicsForWeek(weekNum) {
+  const core = ['AI & Technology', 'Leadership & Management', 'Consulting'];
+  const biweekly = weekNum % 2 === 0 ? 'MBA' : 'Finance & Investment Banking';
+  const coreA = core[weekNum % 3];
+  return [coreA, biweekly];
+}
+
+function getTagClass(topic) {
+  const map = { 'AI & Technology': 'tag-ai', 'Leadership & Management': 'tag-lead', 'Consulting': 'tag-consult', 'MBA': 'tag-mba', 'Finance & Investment Banking': 'tag-finance' };
+  return map[topic] || 'tag-ai';
+}
+
+function getDayLabel(index) {
+  return index === 0 ? '📅 Post 1 · Monday' : '📅 Post 2 · Thursday';
+}
+
+function renderPosts() {
+  const grid = document.getElementById('postsGrid');
+  const filtered = currentFilter === 'all' ? weekPosts : weekPosts.filter(p => p.topic === currentFilter);
+
+  if (filtered.length === 0 && weekPosts.length === 0) {
+    grid.innerHTML = `<div class="empty-state"><div class="empty-icon">✦</div><div class="empty-title">Ready to generate</div><div class="empty-sub">Add your API key above, then click "Generate This Week"</div></div>`;
+    return;
+  }
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">No posts for this filter</div><div class="empty-sub">Try a different topic or generate new posts</div></div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map((post, i) => `
+    <div class="post-card" data-topic="${post.topic}">
+      <div class="card-header">
+        <span class="topic-tag ${getTagClass(post.topic)}">${post.topic}</span>
+        <span class="post-day">${getDayLabel(i)}</span>
+      </div>
+      <div class="post-content ${post.loading ? 'loading' : ''}" id="content-${i}">
+        ${post.loading ? 'Generating your post...' : post.content}
+      </div>
+      ${!post.loading ? `<div class="char-count">${post.content.length} chars</div>` : ''}
+      <div class="card-footer">
+        <button class="copy-btn" onclick="copyPost(${i}, this)" ${post.loading ? 'disabled' : ''}>Copy to clipboard</button>
+        <button class="regen-btn" onclick="regenPost(${i})" title="Regenerate" ${post.loading ? 'disabled' : ''}>↻</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function generatePost(topic) {
+  if (!apiKey) throw new Error('No API key');
+
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 1000,
+      system: SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: `Write a LinkedIn post for the topic: ${topic}. Make it contrarian and thought-provoking — challenge what most professionals assume about this subject. Be specific. Be bold.` }]
+    })
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.error?.message || `API error ${response.status}`);
+  }
+
+  const data = await response.json();
+  return data.content?.[0]?.text?.trim() || 'Could not generate post.';
+}
+
+async function generateWeek() {
+  if (!apiKey) {
+    showError('Please add your Anthropic API key first.');
+    return;
+  }
+  hideError();
+
+  const btn = document.getElementById('genAllBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Generating...';
+
+  const weekNum = getWeekNumber();
+  const topics = getTopicsForWeek(weekNum);
+  weekPosts = topics.map(topic => ({ topic, content: '', loading: true }));
+  renderPosts();
+
+  await Promise.all(topics.map(async (topic, i) => {
+    try {
+      const content = await generatePost(topic);
+      weekPosts[i] = { topic, content, loading: false };
+    } catch (e) {
+      weekPosts[i] = { topic, content: `Error: ${e.message}`, loading: false };
+      showError(`Generation failed: ${e.message}`);
+    }
+    renderPosts();
+  }));
+
+  btn.disabled = false;
+  btn.textContent = '⚡ Regenerate Week';
+}
+
+async function regenPost(index) {
+  const post = weekPosts[index];
+  if (!post || !apiKey) return;
+  weekPosts[index] = { ...post, loading: true };
+  renderPosts();
+  try {
+    const content = await generatePost(post.topic);
+    weekPosts[index] = { ...post, content, loading: false };
+  } catch (e) {
+    weekPosts[index] = { ...post, content: `Error: ${e.message}`, loading: false };
+  }
+  renderPosts();
+}
+
+function copyPost(index, btn) {
+  const el = document.getElementById(`content-${index}`);
+  if (!el) return;
+  navigator.clipboard.writeText(el.textContent.trim()).then(() => {
+    btn.textContent = '✓ Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy to clipboard'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function setFilter(topic, btn) {
+  currentFilter = topic;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderPosts();
+}
+
+// Init
+document.getElementById('weekBadge').textContent = formatWeekBadge();
+loadApiKey();
+</script>
+</body>
+</html>
